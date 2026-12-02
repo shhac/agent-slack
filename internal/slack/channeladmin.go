@@ -39,6 +39,30 @@ func CreateChannel(ctx context.Context, c *Client, name string, private bool) (C
 	return CreatedChannel{ID: id, Name: channelName, IsPrivate: isPrivate}, nil
 }
 
+// RenameConversation renames a channel or sets a group DM's custom name —
+// conversations.rename serves both, and Slack applies the naming rules for the
+// conversation's kind (a group DM name keeps spaces and capitals; a channel
+// name does not).
+func RenameConversation(ctx context.Context, c *Client, channelID, name string) (CompactChannel, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return CompactChannel{}, agenterrors.New("new name is empty", agenterrors.FixableByAgent)
+	}
+	resp, err := c.API(ctx, "conversations.rename", map[string]any{
+		"channel": channelID,
+		"name":    name,
+	})
+	if err != nil {
+		return CompactChannel{}, err
+	}
+	renamed := ToCompactChannel(getRec(resp, "channel"))
+	if renamed.ID == "" {
+		return CompactChannel{}, agenterrors.New("conversations.rename returned no channel", agenterrors.FixableByAgent)
+	}
+	c.recordChannelRename(renamed)
+	return renamed, nil
+}
+
 // InviteResult reports per-user invite outcomes.
 type InviteResult struct {
 	InvitedUserIDs          []string `json:"invited_user_ids"`

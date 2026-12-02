@@ -10,7 +10,7 @@ need. For the in-binary version of any domain, run `agent-slack <domain> usage`.
 instead it returns a description of what *would* happen (`fixable_by: human`).
 Show that to the user, then re-run with `--yes`. Gated commands: `message
 edit|delete`, `message action`, `message draft delete`, `message scheduled
-cancel`, `channel new|invite`, `emoji add|remove`.
+cancel`, `channel new|rename|invite`, `emoji add|remove`.
 
 | Domain | Commands | Reference |
 |---|---|---|

@@ -10,7 +10,7 @@ COMMANDS
              import-browser <name> | parse-curl
   message    get | list | send | edit* | delete* | react add/remove |
              draft create/list/get/edit/send/delete* | scheduled list/cancel*
-  channel    list | get | members | new* | invite* | mark
+  channel    list | get | members | new* | rename* | invite* | mark
   user       list | get | dm-open
   usergroup  list | get | members — workspace subteams (@group)
   emoji      list | get | search | add* | remove* — workspace custom emoji
@@ -343,6 +343,10 @@ MEMBERS channel members <channel> [--resolve none|cached|auto|fresh] [--limit] [
        Who is in the channel: user ids (chain into 'user get'), or profiles
        with --resolve cached/auto/fresh.
 NEW    channel new --name <name> [--private] --yes        (requires --yes)
+RENAME channel rename <channel> --name <name> --yes       (requires --yes)
+       Renames a channel, or sets a group DM's custom name (the title every
+       member sees; spaces and capitals kept). Slack applies the naming rules
+       for the conversation's kind. Output: {channel:{id,name,…}}.
 INVITE channel invite --channel <…> --users "U…,@a,b@x.com" --yes
        --external sends Slack Connect email invites
        (--allow-external-user-invites lets invitees invite others).

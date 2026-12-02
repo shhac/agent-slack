@@ -27,7 +27,7 @@ family so conventions, output contract, and credential handling are shared.
 - **Keychain-first credentials**: browser (`xoxc`/`xoxd`) and bot (`xoxb`/`xoxp`)
   tokens stored in the macOS Keychain; secrets never printed.
 - **Mutation safety**: destructive commands (`message edit|delete`,
-  `message action`, `scheduled cancel`, `channel new|invite`, `emoji add|remove`) require `--yes`
+  `message action`, `scheduled cancel`, `channel new|rename|invite`, `emoji add|remove`) require `--yes`
   and describe what would happen without it.
 - **Live delivery**: `message await` blocks until the next reply (or reaction)
   and `message stream` emits events as NDJSON — over the same WebSocket the
@@ -101,7 +101,7 @@ agent-slack message usage                  # per-domain detail pages
 |------------|----------|
 | `auth`     | `list` (`ls`), `test`, `add`, `set-default`, `remove`, `import-desktop`, `import-browser <name>`, `parse-curl` |
 | `message`  | `get`, `list`, `await`, `stream`, `send`, `draft`, `edit`*, `delete`*, `react add/remove`, `scheduled list/cancel`* |
-| `channel`  | `list`, `get`, `members`, `new`*, `invite`*, `mark` |
+| `channel`  | `list`, `get`, `members`, `new`*, `rename`*, `invite`*, `mark` |
 | `user`     | `list`, `get`, `dm-open` |
 | `usergroup`| `list`, `get`, `members` (subteams; surfaces each group's default channels) |
 | `emoji`    | `list`, `get` (custom emoji; `get` falls back to standard unicode), `search` (fuzzy-ranked, paginated), `add`*, `remove`* |

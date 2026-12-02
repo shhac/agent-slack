@@ -61,6 +61,22 @@ func (c *Client) warmChannelCache(channels []CompactChannel) {
 	names.save()
 }
 
+// recordChannelRename repoints the caches at a renamed channel. The old name
+// has to leave the name index, not just be joined by the new one: Slack frees
+// it for another channel, and a stale entry would send #old-name here.
+func (c *Client) recordChannelRename(renamed CompactChannel) {
+	c.channelInfoCache().forget()
+	names := c.channelNameCache()
+	for name, entry := range names.data.Entries {
+		if entry.Value == renamed.ID {
+			delete(names.data.Entries, name)
+			names.changed = true
+		}
+	}
+	names.save()
+	c.warmChannelCache([]CompactChannel{renamed})
+}
+
 func (c *Client) cachedChannel(channelID string) (CompactChannel, bool) {
 	return c.channelCache().get(channelID)
 }

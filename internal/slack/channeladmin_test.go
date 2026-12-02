@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/shhac/agent-slack/internal/mockslack"
 )
@@ -72,5 +73,113 @@ func TestInviteUsersHardErrorAborts(t *testing.T) {
 
 	if _, err := InviteUsersToChannel(context.Background(), c, "C1", []string{"U1"}); err == nil {
 		t.Fatal("a non-already-in error should propagate")
+	}
+}
+
+// A rename drops the cached conversations.info record, so the next get shows
+// the new name instead of the stale one.
+func TestRenameConversationInvalidatesChannelInfo(t *testing.T) {
+	server := mockslack.New()
+	info := func(name string) map[string]any {
+		return map[string]any{"ok": true, "channel": map[string]any{"id": "C0GROUPAA", "name": name, "is_mpim": true}}
+	}
+	server.HandleBody("conversations.info", info("Old Name"))
+	server.HandleBody("conversations.rename", info("Lunch Crew"))
+	c := cachingClient(t, server, "https://acme.slack.com", t.TempDir(), CacheNormal, time.Now())
+	ctx := context.Background()
+
+	if _, _, err := GetChannelInfo(ctx, c, "C0GROUPAA"); err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := RenameConversation(ctx, c, "C0GROUPAA", "  Lunch Crew ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if renamed.Name != "Lunch Crew" || !renamed.IsMpim {
+		t.Errorf("renamed = %+v", renamed)
+	}
+	if got := server.CallsFor("conversations.rename")[0].Params.Get("name"); got != "Lunch Crew" {
+		t.Errorf("name param = %q, want trimmed", got)
+	}
+	if _, _, err := GetChannelInfo(ctx, c, "C0GROUPAA"); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(server.CallsFor("conversations.info")); n != 2 {
+		t.Errorf("conversations.info calls = %d, want 2 (cache dropped after rename)", n)
+	}
+}
+
+func TestRenameConversationRejectsEmptyName(t *testing.T) {
+	server := mockslack.New()
+	c := newStandardClient(t, server)
+	if _, err := RenameConversation(context.Background(), c, "C0GROUPAA", "   "); err == nil {
+		t.Fatal("expected error for an empty name")
+	}
+	if n := len(server.CallsFor("conversations.rename")); n != 0 {
+		t.Errorf("conversations.rename calls = %d, want 0", n)
+	}
+}
+
+// The old name leaves the name index: Slack frees it for another channel, so a
+// stale entry would resolve #old-name to the renamed one.
+func TestRenameConversationRepointsNameIndex(t *testing.T) {
+	server := mockslack.New()
+	info := func(name string) map[string]any {
+		return map[string]any{"ok": true, "channel": map[string]any{"id": "C0PROJAAA", "name": name}}
+	}
+	server.HandleBody("conversations.info", info("old-name"))
+	server.HandleBody("conversations.rename", info("new-name"))
+	c := cachingClient(t, server, "https://acme.slack.com", t.TempDir(), CacheNormal, time.Now())
+	ctx := context.Background()
+
+	if _, _, err := GetChannelInfo(ctx, c, "C0PROJAAA"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RenameConversation(ctx, c, "C0PROJAAA", "new-name"); err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := c.cachedChannelID("new-name"); !ok || id != "C0PROJAAA" {
+		t.Errorf("new-name → %q, %v; want C0PROJAAA", id, ok)
+	}
+	if id, ok := c.cachedChannelID("old-name"); ok {
+		t.Errorf("old-name still resolves to %q", id)
+	}
+	if ch, ok := c.cachedChannel("C0PROJAAA"); !ok || ch.Name != "new-name" {
+		t.Errorf("entity store = %+v, %v", ch, ok)
+	}
+}
+
+// A rename Slack refuses, or answers without a channel, leaves the caches as
+// they were.
+func TestRenameConversationFailureKeepsCaches(t *testing.T) {
+	for name, body := range map[string]map[string]any{
+		"slack error": {"ok": false, "error": "name_taken"},
+		"no channel":  {"ok": true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := mockslack.New()
+			server.HandleBody("conversations.info", map[string]any{
+				"ok": true, "channel": map[string]any{"id": "C0PROJAAA", "name": "old-name"},
+			})
+			server.HandleBody("conversations.rename", body)
+			c := cachingClient(t, server, "https://acme.slack.com", t.TempDir(), CacheNormal, time.Now())
+			ctx := context.Background()
+
+			if _, _, err := GetChannelInfo(ctx, c, "C0PROJAAA"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := RenameConversation(ctx, c, "C0PROJAAA", "new-name"); err == nil {
+				t.Fatal("expected error")
+			}
+			if _, _, err := GetChannelInfo(ctx, c, "C0PROJAAA"); err != nil {
+				t.Fatal(err)
+			}
+			if n := len(server.CallsFor("conversations.info")); n != 1 {
+				t.Errorf("conversations.info calls = %d, want 1 (cache kept)", n)
+			}
+			if id, ok := c.cachedChannelID("old-name"); !ok || id != "C0PROJAAA" {
+				t.Errorf("old-name → %q, %v; want it kept", id, ok)
+			}
+		})
 	}
 }

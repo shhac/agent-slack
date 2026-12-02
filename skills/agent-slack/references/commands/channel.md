@@ -9,6 +9,7 @@ In-binary version: `agent-slack channel usage`.
 | `channel get <channel…>` | `--full`, `--format transcript` | |
 | `channel members <channel>` | `--resolve none\|cached\|auto\|fresh`, `--limit` (100), `--cursor` | |
 | `channel new` | `--name`, `--private` | `--yes` |
+| `channel rename <channel>` | `--name` | `--yes` |
 | `channel invite` | `--channel`, `--users`, `--external`, `--allow-external-user-invites` | `--yes` |
 | `channel mark <target>` | `--ts` | |
 
@@ -18,6 +19,10 @@ default: one result per id in input order — the channel record, or
 Item-level misses exit 0. `--format json` returns the pretty object (one id)
 or `{"data":[…],"@unresolved":[…]}` envelope (several). `channel members` lists the user IDs in a channel
 (chain into `user get`, or pass `--resolve cached`/`--resolve fresh` to expand to profiles inline).
+`channel rename` renames a channel, and on a group DM sets its custom name —
+the title every member sees, spaces and capitals kept (`--name "Lunch Crew"`).
+It returns `{channel:{id,name,…}}`; Slack posts a "renamed the conversation"
+line that all members see.
 `channel invite --users` accepts user IDs and (with `--external`) email
 addresses, comma-separated. `channel mark` is personal read state, ungated.
 

@@ -56,6 +56,7 @@ global persistent flags.
 | `config get/set/list/unset` | | | persists settings (e.g. TTLs) in `config.json` |
 | `channel list` | `--user`, `--all`, `--limit` (100), `--cursor` | | NDJSON, compact projection |
 | `channel new` | `--name`, `--private` | `--yes` | |
+| `channel rename <channel>` | `--name` | `--yes` | `conversations.rename`; also sets a group DM's custom name; drops the `channel-info` cache and the old name's `channel-names` entry |
 | `channel invite` | `--channel`, `--users`, `--external`, `--allow-external-user-invites` | `--yes` | |
 | `channel mark <target>` | `--ts` | | mark-read; personal state |
 | `user list` | `--limit` (200), `--cursor`, `--include-bots` | | NDJSON, compact projection |
@@ -83,6 +84,8 @@ the tool's purpose and run ungated (like `lin`, which gates nothing). Gated:
 - `message scheduled cancel` — destroys a pending send
 - `channel new`, `channel invite` — create org-visible structure / change
   membership (external invites especially)
+- `channel rename` — changes the name every member sees and posts a rename
+  line in the conversation; covers a group DM's custom name too
 - `emoji add`, `emoji remove` — create/delete a workspace-wide custom emoji
   (org-visible structure, like `channel new`)
 - `message action` — presses a button on an app's message. Unlike `workflow

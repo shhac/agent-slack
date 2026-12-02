@@ -218,6 +218,63 @@ func TestChannelNewRequiresYes(t *testing.T) {
 	}
 }
 
+// Without --yes nothing is sent; with it the group DM's custom name goes to
+// conversations.rename verbatim (spaces and capitals intact).
+func TestChannelRenameRequiresYes(t *testing.T) {
+	f := newCLIFixture(t)
+	_, stderr, err := f.run(t, "channel", "rename", "C0GROUPAA", "--name", "Lunch Crew")
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	payload := errPayload(t, stderr)
+	if payload["fixable_by"] != "human" || !strings.Contains(payload["error"].(string), "Lunch Crew") {
+		t.Errorf("payload = %v", payload)
+	}
+	if n := len(f.server.CallsFor("conversations.rename")); n != 0 {
+		t.Fatalf("conversations.rename calls without --yes = %d, want 0", n)
+	}
+
+	f.server.HandleBody("conversations.rename", map[string]any{
+		"ok": true, "channel": map[string]any{"id": "C0GROUPAA", "name": "Lunch Crew", "is_mpim": true, "is_private": true},
+	})
+	out, _, err := f.run(t, "channel", "rename", "C0GROUPAA", "--name", "Lunch Crew", "--yes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed := parseJSON(t, out)["channel"].(map[string]any)
+	if renamed["id"] != "C0GROUPAA" || renamed["name"] != "Lunch Crew" || renamed["is_mpim"] != true {
+		t.Errorf("out = %s", out)
+	}
+	calls := f.server.CallsFor("conversations.rename")
+	if len(calls) != 1 {
+		t.Fatalf("conversations.rename calls = %d, want 1", len(calls))
+	}
+	if got := calls[0].Params; got.Get("channel") != "C0GROUPAA" || got.Get("name") != "Lunch Crew" {
+		t.Errorf("params = %v", got)
+	}
+}
+
+// A blank name can never succeed, so it is the agent's to fix — a human is not
+// asked to confirm it, with or without --yes.
+func TestChannelRenameRejectsBlankNameBeforeGate(t *testing.T) {
+	f := newCLIFixture(t)
+	for _, args := range [][]string{
+		{"channel", "rename", "C0GROUPAA", "--name", "   "},
+		{"channel", "rename", "C0GROUPAA", "--name", "   ", "--yes"},
+	} {
+		_, stderr, err := f.run(t, args...)
+		if err == nil {
+			t.Fatalf("%v: expected error", args)
+		}
+		if payload := errPayload(t, stderr); payload["fixable_by"] != "agent" {
+			t.Errorf("%v: payload = %v", args, payload)
+		}
+	}
+	if n := len(f.server.CallsFor("conversations.rename")); n != 0 {
+		t.Errorf("conversations.rename calls = %d, want 0", n)
+	}
+}
+
 func TestChannelInvite(t *testing.T) {
 	f := newCLIFixture(t)
 	f.server.Handle("conversations.invite",

@@ -23,6 +23,7 @@ func registerChannel(parent *cobra.Command, globals *GlobalFlags) {
 	registerChannelGet(channelCmd, globals)
 	registerChannelMembers(channelCmd, globals)
 	registerChannelNew(channelCmd, globals)
+	registerChannelRename(channelCmd, globals)
 	registerChannelInvite(channelCmd, globals)
 	registerChannelMark(channelCmd, globals)
 }
@@ -213,6 +214,45 @@ func registerChannelNew(parent *cobra.Command, globals *GlobalFlags) {
 	cmd.Flags().StringVar(&name, "name", "", "Channel name (required)")
 	cmd.Flags().BoolVar(&private, "private", false, "Create as a private channel")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Confirm the creation")
+	_ = cmd.MarkFlagRequired("name")
+	parent.AddCommand(cmd)
+}
+
+func registerChannelRename(parent *cobra.Command, globals *GlobalFlags) {
+	var name string
+	var yes bool
+	cmd := &cobra.Command{
+		Use:               "rename <channel>",
+		Short:             "Rename a channel, or set a group DM's custom name (requires --yes)",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: channelArgCompletion(globals),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			target, err := render.ParseTarget(args[0])
+			if err != nil {
+				return err
+			}
+			newName := strings.TrimSpace(name)
+			if newName == "" {
+				return agenterrors.New("--name is empty", agenterrors.FixableByAgent).
+					WithHint("pass the new name, e.g. --name \"Lunch Crew\"")
+			}
+			if err := requireYes(yes, fmt.Sprintf("would rename %s to %q for every member", args[0], newName)); err != nil {
+				return err
+			}
+			cc, channelID, err := resolveTargetClient(ctx, globals, target, "channel rename does not support user ID targets")
+			if err != nil {
+				return err
+			}
+			renamed, err := slack.RenameConversation(ctx, cc.Client, channelID, newName)
+			if err != nil {
+				return err
+			}
+			return printSingle(globals, map[string]any{"channel": renamed})
+		},
+	}
+	cmd.Flags().StringVar(&name, "name", "", "New name (required)")
+	cmd.Flags().BoolVar(&yes, "yes", false, "Confirm the rename")
 	_ = cmd.MarkFlagRequired("name")
 	parent.AddCommand(cmd)
 }

@@ -266,6 +266,29 @@ a gone id simply errors gracefully when used.
 Human-in-the-loop is the `--yes` gate on destructive mutations (see
 `cli-design.md`).
 
+## Renaming a conversation (`conversations.rename`)
+
+One method renames channels and names group DMs. Slack's own client uses it
+for the group DM "name this conversation" dialog, and it was checked against
+a real group DM with a browser token.
+
+- Params: `channel`, `name`. The response carries the updated `channel`.
+- A group DM takes a free-form name (spaces, capitals and punctuation kept),
+  unlike a channel's lowercase-and-hyphens rule. Slack picks the rule from the
+  conversation's kind, so the CLI passes the name through and lets Slack
+  reject it (`invalid_name_specials`, `invalid_name_maxlength`, `name_taken`,
+  `not_authorized`, …).
+- A named group DM reports `properties.has_custom_mpdm_name: true` in
+  `conversations.info`, and its `name` is the custom title rather than the
+  `mpdm-a--b--c-1` slug.
+- Slack posts a `channel_name` line ("renamed the conversation from … to …")
+  that every member sees — the reason `channel rename` is gated.
+- Unverified: Slack's client clears a custom name by sending an empty `name`,
+  while the public docs list `invalid_name_required` for that. `channel
+  rename` rejects an empty name until the server behaviour is confirmed.
+- Unverified: whether a bot or `xoxp` token may rename a group DM; only the
+  browser-token path was exercised.
+
 ## Deliberate divergences
 
 The broader behavior and output decisions (NDJSON lists, compact channel/user

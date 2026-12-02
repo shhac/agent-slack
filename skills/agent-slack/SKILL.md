@@ -3,12 +3,12 @@ name: agent-slack
 description: |
   Read and act on Slack from the terminal: permalinks, threads, history,
   unreads, saved-for-later, canvases, and workflows; message and file
-  search; attachment downloads; user lookup; channel listing and creation;
-  DMs; sending, editing, deleting, scheduling, and reacting; pressing the
+  search; attachment downloads; user lookup; channel listing, creation, and
+  renaming (including naming a group DM); DMs; sending, editing, deleting, scheduling, and reacting; pressing the
   buttons on an app's message; and raw Slack API calls. Use when asked to
   fetch a Slack message URL, read a thread or channel, check unreads, search
-  Slack, post or edit a message, invite someone to a channel, run a
-  workflow, or click Accept/Approve/Dismiss on a bot's card.
+  Slack, post or edit a message, invite someone to a channel, rename a
+  channel or group DM, run a workflow, or click Accept/Approve/Dismiss on a bot's card.
 allowed-tools: Bash(agent-slack *) Read
 ---
 
@@ -33,10 +33,10 @@ need a person; `retry` → transient failure, wait and re-run (`retry_after_seco
 gives the recommended back-off when present).
 
 **Safety.** Read and search freely. Do not send, edit, delete, react, schedule,
-invite, create channels, press an app's buttons, or add/remove emoji unless the
+invite, create or rename channels, press an app's buttons, or add/remove emoji unless the
 user explicitly asked for that action. Destructive commands — `message
 edit|delete`, `message action`, `message draft delete`, `message scheduled
-cancel`, `channel new|invite`, `emoji add|remove` — require `--yes`; without it they return a description of what *would* happen.
+cancel`, `channel new|rename|invite`, `emoji add|remove` — require `--yes`; without it they return a description of what *would* happen.
 Show that to the user before retrying with `--yes`.
 
 This page covers the common paths inline. Every domain has complete, always-
@@ -276,6 +276,7 @@ agent-slack channel get "#general" "#ops"     # NDJSON default (one line per id;
 agent-slack channel members "#general" --resolve auto   # who's in it
 agent-slack user get @alice @bob              # NDJSON default; @unresolved per miss; exit 0
 agent-slack user dm-open @alice @bob          # group DM channel id
+agent-slack channel rename C0123ABCD --name "Lunch Crew" --yes   # rename a channel, or name a group DM
 ```
 
 ## Other domains
